@@ -1,0 +1,186 @@
+"""
+Custom scalar for ISO-8601 date/time values.
+"""
+scalar DateTime
+
+"""
+Sort directions for paged book queries.
+"""
+enum SortDirection {
+    ASC
+    DESC
+}
+
+"""
+Sort fields supported by the paged books query.
+"""
+enum BookSortField {
+    TITLE
+    PUBLICATION_YEAR
+    CREATED_AT
+}
+
+"""
+Genre values for the catalog.
+"""
+enum Genre {
+    TECHNOLOGY
+    FICTION
+    NON_FICTION
+    HISTORY
+    FANTASY
+    SCIENCE
+}
+
+"""
+Common contract shared by catalog entries.
+"""
+interface CatalogItem {
+    id: ID!
+    label: String!
+    createdAt: DateTime!
+}
+
+"""
+Mixed search result type used to demonstrate unions.
+"""
+union SearchResult = Book | Author
+
+"""
+Filter criteria for paged book browsing.
+"""
+input BookFilterInput {
+    genre: Genre
+    authorId: ID
+    text: String
+}
+
+"""
+Sorting definition for paged book browsing.
+"""
+input BookSortInput {
+    field: BookSortField!
+    direction: SortDirection!
+}
+
+"""
+Author creation and update payload.
+"""
+input AuthorInput {
+    name: String!
+    bio: String
+}
+
+"""
+Book creation payload.
+"""
+input BookInput {
+    title: String!
+    description: String
+    pages: Int!
+    publicationYear: Int!
+    publishedAt: DateTime!
+    genre: Genre!
+    authorId: ID!
+}
+
+"""
+Book update payload.
+"""
+input BookUpdateInput {
+    title: String
+    description: String
+    pages: Int
+    publicationYear: Int
+    publishedAt: DateTime
+    genre: Genre
+    authorId: ID
+}
+
+"""
+Paginated book response.
+"""
+type BookPage {
+    items: [Book!]!
+    page: Int!
+    size: Int!
+    totalElements: Int!
+    totalPages: Int!
+    hasNext: Boolean!
+    hasPrevious: Boolean!
+}
+
+"""
+Simple admin stats payload.
+"""
+type AdminStats {
+    bookCount: Int!
+    authorCount: Int!
+    requestedBy: String!
+}
+
+"""
+Read operations for the demo catalog.
+"""
+type Query {
+    books: [Book!]!
+    bookById(id: ID!): Book
+    authors: [Author!]!
+    authorById(id: ID!): Author
+    booksByGenre(genre: Genre!): [Book!]!
+    booksPage(page: Int = 0, size: Int = 5, filter: BookFilterInput, sort: BookSortInput): BookPage!
+    catalogItems: [CatalogItem!]!
+    search(term: String!): [SearchResult!]!
+    serverTime: DateTime!
+    adminStats: AdminStats!
+}
+
+"""
+Write operations for the demo catalog.
+"""
+type Mutation {
+    createAuthor(input: AuthorInput!): Author!
+    updateAuthor(id: ID!, input: AuthorInput!): Author!
+    deleteAuthor(id: ID!): Boolean!
+    createBook(input: BookInput!): Book!
+    updateBook(id: ID!, input: BookUpdateInput!): Book!
+    deleteBook(id: ID!): Boolean!
+}
+
+"""
+Real-time book events.
+"""
+type Subscription {
+    bookCreated: Book!
+}
+
+"""
+Book entity implementing the CatalogItem interface.
+"""
+type Book implements CatalogItem {
+    id: ID!
+    label: String!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    title: String!
+    legacyTitle: String! @deprecated(reason: "Use title")
+    description: String
+    pages: Int!
+    publicationYear: Int!
+    publishedAt: DateTime!
+    genre: Genre!
+    author: Author!
+}
+
+"""
+Author entity implementing the CatalogItem interface.
+"""
+type Author implements CatalogItem {
+    id: ID!
+    label: String!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    name: String!
+    legacyName: String! @deprecated(reason: "Use name")
+    bio: String
+}

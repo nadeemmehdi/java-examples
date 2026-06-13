@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Local GraphQL Explorer</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #0b1020;
+            --panel: #121a33;
+            --border: #26345e;
+            --text: #e8ecff;
+            --muted: #a6b2da;
+            --accent: #7dd3fc;
+            --good: #86efac;
+            --bad: #fca5a5;
+            --code: #0f172a;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background:
+                radial-gradient(circle at top left, rgba(125, 211, 252, 0.16), transparent 28%),
+                radial-gradient(circle at top right, rgba(134, 239, 172, 0.11), transparent 22%),
+                linear-gradient(180deg, #090d1a 0%, #0b1020 100%);
+            color: var(--text);
+            min-height: 100vh;
+        }
+        header {
+            padding: 24px 28px 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        h1 { margin: 0; font-size: 24px; letter-spacing: 0.02em; }
+        .subtitle { margin-top: 8px; color: var(--muted); font-size: 14px; }
+        .wrap {
+            display: grid;
+            grid-template-columns: 1.35fr 0.9fr;
+            gap: 16px;
+            padding: 16px 28px 28px;
+        }
+        .card {
+            background: rgba(18, 26, 51, 0.92);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+            overflow: hidden;
+        }
+        .card h2 {
+            margin: 0;
+            font-size: 15px;
+            padding: 14px 16px;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .body { padding: 16px; }
+        textarea {
+            width: 100%;
+            min-height: 290px;
+            resize: vertical;
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.12);
+            background: var(--code);
+            color: var(--text);
+            font-family: Consolas, "SFMono-Regular", Menlo, Monaco, monospace;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+        .row > * { flex: 1 1 180px; }
+        input {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.12);
+            background: #0d142a;
+            color: var(--text);
+        }
+        button {
+            border: 0;
+            background: linear-gradient(135deg, #38bdf8, #22c55e);
+            color: #04111f;
+            font-weight: 700;
+            padding: 10px 16px;
+            border-radius: 999px;
+            cursor: pointer;
+        }
+        button.secondary {
+            background: #24314f;
+            color: var(--text);
+            border: 1px solid rgba(255,255,255,0.12);
+        }
+        pre {
+            margin: 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+            background: var(--code);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 12px;
+            padding: 14px;
+            min-height: 290px;
+            overflow: auto;
+        }
+        .meta { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+        .schema-group {
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .schema-group:last-child { border-bottom: 0; padding-bottom: 0; }
+        .schema-group h3 { margin: 0 0 8px; font-size: 14px; color: var(--accent); }
+        .schema-item { margin: 0; color: var(--text); font-size: 13px; line-height: 1.45; }
+        .pill {
+            display: inline-block;
+            padding: 2px 8px;
+            margin: 2px 6px 2px 0;
+            border-radius: 999px;
+            background: rgba(125, 211, 252, 0.15);
+            color: var(--accent);
+            font-size: 12px;
+        }
+        .pill.bad {
+            background: rgba(252, 165, 165, 0.15);
+            color: var(--bad);
+        }
+        .status { margin-top: 10px; font-size: 13px; color: var(--muted); }
+        .status.good { color: var(--good); }
+        .status.bad { color: var(--bad); }
+        @media (max-width: 1100px) {
+            .wrap { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Local GraphQL Explorer</h1>
+    <div class="subtitle">Self-hosted, no external CDN dependencies. Uses introspection against <code>/graphql</code>.</div>
+</header>
+<main class="wrap">
+    <section class="card">
+        <h2>Query</h2>
+        <div class="body">
+            <div class="meta">Endpoint</div>
+            <input id="endpoint" value="/graphql" aria-label="GraphQL endpoint">
+
+            <div class="meta" style="margin-top: 12px;">Request Headers</div>
+            <div class="row">
+                <input id="userHeader" placeholder="X-User (optional)" aria-label="X-User">
+                <input id="roleHeader" placeholder="X-Role (optional)" aria-label="X-Role">
+            </div>
+
+            <div class="meta" style="margin-top: 12px;">Operation</div>
+            <textarea id="query" spellcheck="false">query {
+  books {
+    id
+    title
+    genre
+    publicationYear
+    author {
+      id
+      name
+      bio
+    }
+  }
+}</textarea>
+
+            <div class="meta" style="margin-top: 12px;">Examples</div>
+            <div class="row" id="examples"></div>
+
+            <div class="row">
+                <button id="runBtn">Run Query</button>
+                <button class="secondary" id="loadSchemaBtn">Load Schema</button>
+            </div>
+            <div id="status" class="status">Ready.</div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Response</h2>
+        <div class="body">
+            <pre id="response">{}</pre>
+        </div>
+    </section>
+
+    <section class="card" style="grid-column: 1 / -1;">
+        <h2>Schema Summary</h2>
+        <div class="body" id="schema">
+            <div class="meta">Click "Load Schema" to fetch the contract from the server.</div>
+        </div>
+    </section>
+</main>
+<script>
+    const endpointInput = document.getElementById('endpoint');
+    const queryInput = document.getElementById('query');
+    const responseEl = document.getElementById('response');
+    const schemaEl = document.getElementById('schema');
+    const statusEl = document.getElementById('status');
+    const userHeaderInput = document.getElementById('userHeader');
+    const roleHeaderInput = document.getElementById('roleHeader');
+    const exampleContainer = document.getElementById('examples');
+
+    const examples = [
+        {
+            label: 'Books',
+            query: `query {\n  books {\n    id\n    title\n    genre\n    publicationYear\n    author {\n      name\n    }\n  }\n}`
+        },
+        {
+            label: 'Fragments',
+            query: `query {\n  catalogItems {\n    __typename\n    ...CatalogItemFields\n    ... on Author {\n      name\n    }\n    ... on Book {\n      title\n      publishedAt\n    }\n  }\n}\n\nfragment CatalogItemFields on CatalogItem {\n  id\n  label\n}`
+        },
+        {
+            label: 'Paging',
+            query: `query {\n  booksPage(page: 0, size: 2, filter: { genre: TECHNOLOGY }, sort: { field: TITLE, direction: DESC }) {\n    page\n    size\n    totalElements\n    totalPages\n    hasNext\n    hasPrevious\n    items {\n      title\n      genre\n    }\n  }\n}`
+        },
+        {
+            label: 'Admin',
+            query: `query {\n  adminStats {\n    bookCount\n    authorCount\n    requestedBy\n  }\n}`
+        }
+    ];
+
+    const introspectionQuery = `
+        query IntrospectionQuery {
+          __schema {
+            queryType { name }
+            mutationType { name }
+            types {
+              kind
+              name
+              description
+              fields(includeDeprecated: true) {
+                name
+                description
+                isDeprecated
+                deprecationReason
+                args { name type { kind name ofType { kind name ofType { kind name } } } }
+                type { kind name ofType { kind name ofType { kind name } } }
+              }
+              inputFields {
+                name
+                description
+                type { kind name ofType { kind name ofType { kind name } } }
+              }
+              enumValues(includeDeprecated: true) {
+                name
+                description
+                isDeprecated
+                deprecationReason
+              }
+            }
+          }
+        }
+    `;
+
+    function typeToString(type) {
+        if (!type) return '';
+        if (type.kind === 'NON_NULL') return `${typeToString(type.ofType)}!`;
+        if (type.kind === 'LIST') return `[${typeToString(type.ofType)}]`;
+        return type.name || '';
+    }
+
+    async function runGraphQL(query) {
+        const endpoint = endpointInput.value.trim() || '/graphql';
+        const headers = { 'Content-Type': 'application/json' };
+        if (userHeaderInput.value.trim()) {
+            headers['X-User'] = userHeaderInput.value.trim();
+        }
+        if (roleHeaderInput.value.trim()) {
+            headers['X-Role'] = roleHeaderInput.value.trim();
+        }
+        const response = await fetch(endpoint, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ query })
+        });
+        const json = await response.json();
+        responseEl.textContent = JSON.stringify(json, null, 2);
+        return json;
+    }
+
+    async function loadSchema() {
+        setStatus('Loading schema...', '');
+        try {
+            const json = await runGraphQL(introspectionQuery);
+            if (json.errors) {
+                throw new Error(json.errors.map(e => e.message).join('; '));
+            }
+            renderSchema(json.data.__schema);
+            setStatus('Schema loaded successfully.', 'good');
+        } catch (err) {
+            setStatus(`Schema load failed: ${err.message}`, 'bad');
+        }
+    }
+
+    function renderSchema(schema) {
+        const interesting = schema.types.filter(type =>
+            ['Query', 'Mutation', 'Subscription', 'Book', 'Author', 'BookPage', 'AdminStats', 'CatalogItem', 'SearchResult', 'Genre', 'DateTime', 'BookInput', 'BookUpdateInput', 'AuthorInput', 'BookFilterInput', 'BookSortInput', 'BookSortField', 'SortDirection']
+                .includes(type.name)
+        );
+        const groups = [];
+        groups.push(`<div class="schema-group"><h3>Root Operations</h3><p class="schema-item">Query: <span class="pill">${schema.queryType?.name || 'Query'}</span> Mutation: <span class="pill">${schema.mutationType?.name || 'Mutation'}</span></p></div>`);
+        for (const type of interesting) {
+            let content = `<div class="schema-group"><h3>${type.kind} ${type.name}</h3>`;
+            if (type.description) {
+                content += `<p class="schema-item">${escapeHtml(type.description)}</p>`;
+            }
+            if (type.fields?.length) {
+                content += '<div class="schema-item">';
+                for (const field of type.fields) {
+                    const args = field.args?.length
+                        ? `(${field.args.map(arg => `${arg.name}: ${typeToString(arg.type)}`).join(', ')})`
+                        : '';
+                    const deprecation = field.isDeprecated
+                        ? ` <span class="pill bad">deprecated${field.deprecationReason ? `: ${escapeHtml(field.deprecationReason)}` : ''}</span>`
+                        : '';
+                    content += `<div><span class="pill">${field.name}${args}</span> ${typeToString(field.type)}${deprecation}</div>`;
+                }
+                content += '</div>';
+            }
+            if (type.inputFields?.length) {
+                content += '<div class="schema-item">';
+                for (const field of type.inputFields) {
+                    content += `<div><span class="pill">${field.name}</span> ${typeToString(field.type)}</div>`;
+                }
+                content += '</div>';
+            }
+            if (type.enumValues?.length) {
+                content += '<div class="schema-item">';
+                content += type.enumValues.map(v => {
+                    const deprecated = v.isDeprecated
+                        ? ` <span class="pill bad">deprecated${v.deprecationReason ? `: ${escapeHtml(v.deprecationReason)}` : ''}</span>`
+                        : '';
+                    return `<span class="pill">${v.name}</span>${deprecated}`;
+                }).join(' ');
+                content += '</div>';
+            }
+            content += '</div>';
+            groups.push(content);
+        }
+        schemaEl.innerHTML = groups.join('');
+    }
+
+    function escapeHtml(value) {
+        return value
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#39;');
+    }
+
+    function setStatus(message, level) {
+        statusEl.textContent = message;
+        statusEl.className = `status ${level || ''}`.trim();
+    }
+
+    document.getElementById('runBtn').addEventListener('click', async () => {
+        setStatus('Running query...', '');
+        try {
+            const json = await runGraphQL(queryInput.value);
+            setStatus(json.errors ? 'Query completed with errors.' : 'Query executed successfully.', json.errors ? 'bad' : 'good');
+        } catch (err) {
+            setStatus(`Query failed: ${err.message}`, 'bad');
+        }
+    });
+
+    document.getElementById('loadSchemaBtn').addEventListener('click', loadSchema);
+
+    for (const example of examples) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'secondary';
+        button.textContent = example.label;
+        button.addEventListener('click', () => {
+            queryInput.value = example.query;
+            setStatus(`Loaded ${example.label} example.`, '');
+        });
+        exampleContainer.appendChild(button);
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const path = params.get('path');
+    if (path) {
+        endpointInput.value = path;
+    }
+    loadSchema();
+</script>
+</body>
+</html>
